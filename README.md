@@ -1,2 +1,0 @@
-# emad.net-githud
-salam
