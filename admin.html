@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت EmadNet</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+<section id="login" class="box">
+<h1>پنل مدیریت EmadNet</h1>
+<input id="user" placeholder="نام کاربری">
+<input id="pass" type="password" placeholder="رمز عبور">
+<button onclick="login()">ورود</button>
+<p id="loginMsg"></p>
+</section>
+
+<section id="panel" hidden>
+<header><h1>مدیریت EmadNet</h1><button onclick="logout()">خروج</button></header>
+
+<section class="box">
+<h2>افزودن پلن</h2>
+<div class="row">
+<input id="pn" placeholder="نام پلن">
+<input id="pd" type="number" placeholder="روز">
+<input id="pg" type="number" placeholder="GB">
+<input id="pp" type="number" placeholder="قیمت">
+</div>
+<button onclick="addPlan()">افزودن</button>
+<div id="productList"></div>
+</section>
+
+<section class="box">
+<h2>کد تخفیف</h2>
+<div class="row">
+<input id="cc" placeholder="مثلاً EMAD20">
+<input id="cp" type="number" min="1" max="100" placeholder="درصد">
+</div>
+<button onclick="addCoupon()">ساخت کد</button>
+<div id="couponList"></div>
+</section>
+
+<section class="box">
+<h2>سفارش‌ها</h2>
+<div id="orders"></div>
+</section>
+
+<section class="box">
+<h2>Backup / Restore</h2>
+<a class="button" href="/api/admin/backup">دانلود بکاپ</a>
+<input id="backup" type="file">
+<button onclick="restore()">Restore</button>
+</section>
+</section>
+</main>
+
+<script>
+async function api(url,opt={}){
+ const r=await fetch(url,opt);
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(d.error||"خطا");
+ return d;
+}
+
+async function login(){
+ try{
+  await api("/api/login",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({user:user.value,pass:pass.value})
+  });
+  location.reload();
+ }catch(e){loginMsg.textContent=e.message}
+}
+
+async function logout(){
+ await api("/api/logout",{method:"POST"});
+ location.reload();
+}
+
+async function addPlan(){
+ await api("/api/admin/product",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   name:pn.value,days:pd.value,gb:pg.value,price:pp.value
+  })
+ });
+ load();
+}
+
+async function addCoupon(){
+ await api("/api/admin/coupon",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({code:cc.value,percent:cp.value})
+ });
+ load();
+}
+
+async function deliver(id){
+ const link=prompt("لینک یا کانفیگ VPN را وارد کن:");
+ if(link===null)return;
+ await api("/api/admin/order/"+id+"/link",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({link})
+ });
+ load();
+}
+
+async function load(){
+ const d=await api("/api/admin/data");
+
+ productList.innerHTML=d.products.map(x=>
+ `<p>${x.name} — ${x.price.toLocaleString()} تومان
+ <button onclick="api('/api/admin/product/${x.id}',{method:'DELETE'}).then(load)">حذف</button></p>`
+ ).join("");
+
+ couponList.innerHTML=d.coupons.map(x=>
+ `<p><b>${x.code}</b> — ${x.percent}%</p>`
+ ).join("");
+
+ orders.innerHTML=d.orders.map(x=>
+ `<div class="order">
+ #${x.id} · ${x.product||""} · ${x.name} · ${x.email} ·
+ ${x.total.toLocaleString()} تومان · ${x.status}
+ ${x.vpn_link
+  ? `<a href="${x.vpn_link}" target="_blank">لینک VPN</a>`
+  : `<button onclick="deliver(${x.id})">تحویل VPN</button>`}
+ </div>`
+ ).join("");
+}
+
+fetch("/api/login").catch(()=>{});
+</script>
+</body>
+</html>

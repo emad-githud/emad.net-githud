@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EmadNet</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><b>⚡ EmadNet</b><a href="/admin">مدیریت</a></header>
+<main>
+<section class="hero"><h1>فروشگاه VPN EmadNet</h1><p>پلن موردنظر خودت را انتخاب کن.</p></section>
+<div id="plans" class="grid"></div>
+
+<section class="box">
+<h2>ثبت سفارش</h2>
+<form id="order">
+<input id="pid" type="hidden">
+<input id="name" placeholder="نام" required>
+<input id="email" type="email" placeholder="ایمیل" required>
+<input id="coupon" placeholder="کد تخفیف">
+<button>ثبت سفارش</button>
+</form>
+<p id="result"></p>
+</section>
+</main>
+
+<script>
+async function load(){
+ const data=await (await fetch("/api/products")).json();
+ plans.innerHTML=data.map(p=>`
+ <div class="box">
+  <h2>${p.name}</h2>
+  <p>${p.days} روز · ${p.gb}GB</p>
+  <strong>${p.price.toLocaleString()} تومان</strong>
+  <button onclick="choose(${p.id})">انتخاب</button>
+ </div>`).join("");
+}
+function choose(id){pid.value=id;location.hash="order"}
+order.onsubmit=async e=>{
+ e.preventDefault();
+ const r=await fetch("/api/order",{
+  method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   product_id:pid.value,name:name.value,email:email.value,coupon:coupon.value
+  })
+ });
+ const d=await r.json();
+ result.textContent=r.ok
+ ?`سفارش #${d.id} ثبت شد. مبلغ: ${d.total.toLocaleString()} تومان`
+ :(d.error||"خطا");
+};
+load();
+</script>
+</body>
+</html>
